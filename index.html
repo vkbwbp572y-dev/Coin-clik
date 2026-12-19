@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#14182b"><title>Coin Clicker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(150deg,#14182b,#283658);color:#fff;font:16px system-ui,sans-serif;min-height:100vh}main{max-width:520px;margin:auto;padding:16px;text-align:center}h1{color:#ffd76b;margin:8px}h2{font-size:21px;margin:6px 0 14px}.panel{background:#ffffff12;border:1px solid #ffffff19;border-radius:20px;padding:16px;margin:12px 0}#balance{font-size:32px;font-weight:bold;color:#ffdc75;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;touch-action:manipulation;color:inherit}#coin{width:180px;height:180px;border-radius:50%;border:9px solid #e4a126;background:radial-gradient(circle at 35% 25%,#fff5b0,#ffbf31 65%,#e69412);box-shadow:0 8px #9b600a,0 0 30px #ffc44d44;color:#995900;font-size:78px;margin:18px 0;user-select:none;transition:transform .08s}#coin:active{transform:scale(.94)}.bar{height:20px;background:#14182b;border-radius:12px;overflow:hidden;margin:10px 0}#fill{height:100%;background:linear-gradient(90deg,#ff9e22,#ffed83);transition:width .12s}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:#ffffff12;padding:10px;border-radius:12px;overflow-wrap:anywhere}.stat b{display:block;color:#ffdc75;font-size:19px}.buy{display:block;width:100%;text-align:left;background:#23784f;border:0;border-radius:12px;padding:12px;margin:8px 0}.buy:disabled{background:#39435b;color:#b5bdd0;cursor:default}.buy strong,.buy small{display:block}.buy small{margin-top:3px}.muted{color:#c3cbe0;font-size:13px}#msg{min-height:24px;color:#ffdb70}#reset{border:1px solid #aeb8d0;background:transparent;border-radius:10px;padding:10px;margin:12px}.float{position:fixed;pointer-events:none;color:#fff4a8;font-weight:bold;font-size:24px;z-index:10;animation:up .7s forwards}@keyframes up{to{opacity:0;transform:translateY(-65px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>🪙 Coin Clicker</h1><div id="balance">0 🪙</div>
+<section class="panel"><h2 id="level"></h2><button id="coin" aria-label="Ударить монету">🪙</button><div class="bar"><div id="fill"></div></div><div id="hp"></div><div id="msg" aria-live="polite"></div></section>
+<div class="stats"><div class="stat">Урон клика<b id="power"></b></div><div class="stat">Автоударов/с<b id="auto"></b></div><div class="stat">Пробитие<b id="chance"></b></div><div class="stat">Критический шанс<b id="crit"></b></div><div class="stat">Награда<b id="mult"></b></div><div class="stat">За уровень<b id="reward"></b></div></div>
+<section class="panel"><h2>⏳ Бонус времени</h2><div id="time"></div><p class="muted" id="next"></p></section>
+<section class="panel"><h2>🛒 Магазин</h2><div id="shop"></div></section>
+<section class="panel"><h2>📊 Статистика</h2><div id="stats"></div></section>
+<button id="reset">Сбросить прогресс</button><div class="muted" id="saveStatus">Автосохранение на этом устройстве</div>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const initial=()=>({coins:0,level:1,hp:100,maxHp:100,power:1,auto:0,chance:1,crit:0,mult:1,clicks:0,broken:0,rare:0,time:0,counts:[0,0,0,0,0,0]});
+let g=initial();
+try{const s=JSON.parse(localStorage.getItem('coin-game-v1'));if(s&&Array.isArray(s.counts))g={...g,...s};}catch(e){}
+const upgrades=[
+{title:'👆 Сила клика +1',base:10,rate:1.35,apply:()=>g.power++},
+{title:'🤖 Автоклик +1/с',base:50,rate:1.5,apply:()=>g.auto++},
+{title:'🍀 Пробитие +1%',base:100,rate:1.8,limit:()=>g.chance>=25,apply:()=>g.chance++},
+{title:'💥 Критический шанс +5%',base:75,rate:1.6,limit:()=>g.crit>=100,apply:()=>g.crit+=5},
+{title:'✖️ Награда x2',base:500,rate:3,apply:()=>g.mult*=2},
+{title:'⚡ Сила клика x2',base:250,rate:2.5,apply:()=>g.power*=2}
+];
+const fmt=n=>Math.floor(n).toLocaleString('ru-RU');
+const cost=i=>Math.ceil(upgrades[i].base*Math.pow(upgrades[i].rate,g.counts[i]));
+const timeMult=()=>Math.pow(2,Math.floor(g.time/300));
+const reward=()=>g.level*10*g.mult*timeMult();
+function save(){try{localStorage.setItem('coin-game-v1',JSON.stringify(g));$('saveStatus').textContent='Прогресс сохранён';}catch(e){$('saveStatus').textContent='Сохранение недоступно в этом браузере';}}
+const buttons=upgrades.map((u,i)=>{const b=document.createElement('button');b.className='buy';b.onclick=()=>{if(g.coins<cost(i)||u.limit?.())return;g.coins-=cost(i);g.counts[i]++;u.apply();render();save();};$('shop').appendChild(b);return b;});
+function render(){
+$('balance').textContent=fmt(g.coins)+' 🪙';$('level').textContent='Уровень монеты '+g.level;
+$('fill').style.width=Math.max(0,100*g.hp/g.maxHp)+'%';$('hp').textContent='Прочность: '+fmt(g.hp)+' / '+fmt(g.maxHp);
+$('power').textContent=fmt(g.power);$('auto').textContent=fmt(g.auto);$('chance').textContent=g.chance+'%';$('crit').textContent=g.crit+'%';$('mult').textContent='x'+fmt(g.mult*timeMult());$('reward').textContent=fmt(reward())+' 🪙';
+$('time').textContent=Math.floor(g.time/60)+' мин '+g.time%60+' сек • x'+fmt(timeMult());
+$('next').textContent='До следующего удвоения: '+(300-g.time%300)+' сек';
+$('stats').textContent='Кликов: '+fmt(g.clicks)+' • Уровней пройдено: '+fmt(g.broken)+' • Пробитий: '+fmt(g.rare);
+buttons.forEach((b,i)=>{const u=upgrades[i],max=u.limit?.();b.textContent=u.title+' — '+(max?'МАКС':fmt(cost(i))+' 🪙');b.disabled=!!max||g.coins<cost(i);});
+}
+function floatText(t){const r=$('coin').getBoundingClientRect(),e=document.createElement('span');e.className='float';e.textContent=t;e.style.left=(r.left+r.width/3)+'px';e.style.top=(r.top+30)+'px';document.body.appendChild(e);setTimeout(()=>e.remove(),750);}
+function hit(manual){if(manual)g.clicks++;
+const rare=Math.random()*100<g.chance;
+let damage=g.power;const crit=Math.random()*100<g.crit;if(crit)damage*=2;
+if(manual)floatText(rare?'ПРОБИТИЕ!':(crit?'КРИТ ':'')+'−'+fmt(damage));
+g.hp-=rare?g.hp:damage;
+if(g.hp<=0){const r=reward();g.coins+=r;g.broken++;if(rare)g.rare++;g.level++;g.maxHp=Math.floor(g.maxHp*1.15+10);g.hp=g.maxHp;$('msg').textContent=(rare?'🍀 Пробитие! ':'🎉 Новый уровень! ')+'+'+fmt(r)+' 🪙';}
+}
+$('coin').onclick=()=>{hit(true);render();save();};
+$('reset').onclick=()=>{if(confirm('Удалить весь прогресс?')){g=initial();$('msg').textContent='';render();save();}};
+setInterval(()=>{if(document.hidden)return;g.time++;for(let i=0;i<g.auto;i++)hit(false);if(g.time%300===0)$('msg').textContent='🔥 Бонус времени удвоен!';render();save();},1000);
+render();
+</script></body></html>
